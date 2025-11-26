@@ -46,6 +46,7 @@ int main(int argc, char **argv)
 	struct uprobe_bpf *skel = NULL;
 	int err = 0;
 	const char *target_path = "/usr/local/nginx-debug/sbin/nginx";
+	// const char *target_path = "/usr/local/nginx-prod/sbin/nginx";
 	const char *target_symbol_1 = "ngx_http_init_connection";
 	const char *target_symbol_2 = "ngx_http_finalize_request";
 	pid_t pid = -1;

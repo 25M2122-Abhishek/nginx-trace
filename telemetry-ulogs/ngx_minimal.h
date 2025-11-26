@@ -20,55 +20,14 @@ struct req_state_t {
     __u8 is_connection_closed; 
 };
 
+#define ULOG_CONN_START      1
+#define ULOG_REQ_START       2
+#define ULOG_REQ_HEADERS     3
+#define ULOG_REQ_URI         4
+#define ULOG_REQ_HANDLER     5
+#define ULOG_REQ_END         6
+#define ULOG_CONN_END        7
+
+#define MODE_HTTP 1 // HTTP ULOG mode
+
 #endif /* NGX_MINIMAL_H */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// struct req_state_t {
-//     __u64 req_id;         // unique request ID
-//     __u32 pid;            // worker process ID
-//     __u32 ngx_http_init_connection;
-//     __u32 ngx_http_wait_request_handler;
-//     __u32 ngx_http_create_request;
-//     __u32 ngx_http_alloc_request;
-//     __u32 ngx_http_process_request_line;
-//     __u32 ngx_http_process_request_uri;
-//     __u32 ngx_http_process_request_header;
-//     __u32 ngx_http_read_request_header;
-//     __u32 ngx_http_process_request;
-//     __u32 ngx_http_validate_host;
-//     __u32 ngx_http_request_handler;
-//     __u32 ngx_http_finalize_request;
-//     __u32 ngx_http_terminate_request;
-//     __u32 ngx_http_terminate_handler;
-//     __u32 ngx_http_finalize_connection;
-//     __u32 ngx_http_close_request;
-//     __u32 ngx_http_close_connection;
-// };

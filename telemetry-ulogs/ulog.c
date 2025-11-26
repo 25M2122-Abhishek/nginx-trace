@@ -26,6 +26,19 @@ static void sig_handler(int sig)
 	exiting = true;
 }
 
+static FILE *logf = NULL;
+
+// helpers to get formatted timestamp
+static void get_timestamp(char *buf, size_t size, int for_filename)
+{
+	time_t now = time(NULL);
+	struct tm *tm_info = localtime(&now);
+	if (for_filename)
+		strftime(buf, size, "%Y%m%d_%H%M%S", tm_info);
+	else
+		strftime(buf, size, "%Y-%m-%d %H:%M:%S", tm_info);
+}
+
 // Ring buffer callback function
 static int handle_event(void *ctx, void *data, size_t data_sz)
 {
@@ -45,7 +58,7 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
 		" Request Start : %llu ms\n"
 		" Headers Read  : %llu ms\n"
 		" Handler Time  : %llu ms\n"
-		" End           : %llu ms\n"
+		" Request End   : %llu ms\n"
 		" Conn End      : %llu ms\n"
 		"----------------------------------------\n"
 		" Total Latency : %llu ms\n"
@@ -57,6 +70,36 @@ static int handle_event(void *ctx, void *data, size_t data_sz)
 		e->ts_start, e->ts_end, e->ts_conn_end,
 		(e->ts_conn_end - e->ts_conn_start), e->status, e->bytes_sent
 	);
+
+	if (logf)
+	{
+		char tsbuf[64];
+		get_timestamp(tsbuf, sizeof(tsbuf), 0); // human-readable timestamp
+
+		// Write a single CSV line
+		// Format: timestamp,pid,req_id,method,uri,arg,host,status,bytes_sent,conn_start,req_start,header_read,handler_time,req_end,conn_end,total_latency
+		fprintf(logf,
+				"%s,%u,%llu,%s,%s,%s,%s,%u,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu\n",
+				tsbuf,
+				e->pid,
+				e->req_id,
+				e->method,
+				e->uri,
+				e->args,
+				e->host,
+				e->status,
+				e->bytes_sent,
+				e->ts_conn_start,
+				e->ts_start,
+				e->ts_headers,
+				e->ts_handler,
+				e->ts_end,
+				e->ts_conn_end,
+				(e->ts_conn_end - e->ts_conn_start)
+			);
+
+		fflush(logf); // flush to disk each event (safe but slightly slower)
+	}
 	
 	return 0;
 }
@@ -67,8 +110,28 @@ int main(int argc, char **argv)
 	struct ring_buffer *rb = NULL;
 	int err = 0;
 	const char *target_path = "/usr/local/nginx-debug/sbin/nginx";
-	const char *target_symbol = "ulog";
+	// const char *target_path = "/usr/local/nginx-prod/sbin/nginx";
+	const char *target_symbol = "ulog_func";
 	pid_t pid = -1;
+
+
+	char filename[256], tsbuf[64];
+	get_timestamp(tsbuf, sizeof(tsbuf), 1); // for filename version
+	snprintf(filename, sizeof(filename), "./log-files/ulog_collector_%s.csv", tsbuf);
+
+	// Open log file for appending
+	logf = fopen(filename, "a");
+	if (!logf)
+	{
+		perror("Failed to open log file");
+		return 1;
+	}
+
+	// Write CSV header
+	fprintf(logf, "timestamp,pid,req_id,method,uri,arg,host,status,bytes_sent,conn_start,req_start,header_read,handler_time,req_end,conn_end,total_latency\n");
+	fflush(logf);
+
+	printf("Logging to: %s\n", filename);
 
 	/* Set up libbpf errors and debug info callback */
 	libbpf_set_print(libbpf_print_fn);
@@ -142,6 +205,12 @@ cleanup:
 		bpf_link__destroy(link);
 	ulog_bpf__destroy(skel);
 	ring_buffer__free(rb);
+
+	if (logf)
+	{
+		fclose(logf);
+		printf("Log file closed: %s\n", filename);
+	}
 
 	return err < 0 ? -err : 0;
 }
